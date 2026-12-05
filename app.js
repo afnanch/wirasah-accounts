@@ -50,9 +50,10 @@ function defaultState() {
   return { entries: [], payables: [], receivables: [], partners: [], meta: { created: new Date().toISOString() } };
 }
 
-async function saveState() {
+async function saveState(noSync) {
   const blob = await encryptObj(_key, S);
   localStorage.setItem(LS_DATA, JSON.stringify(blob));
+  if (!noSync && typeof scheduleSync === 'function') scheduleSync();
 }
 
 /* ================= Helpers ================= */
@@ -422,6 +423,7 @@ RENDER.profile = (el) => {
       <div class="hero-foot"><span>${S.entries.length} entries</span><span>Last backup: ${lb ? esc(fmtDate(lb)) : 'not yet'}</span></div>
     </div>
     <div class="card list menu">
+      <button class="menu-row" id="btn-sync"><span class="mi">${ICONS.down}</span><span>Google Sheet sync<small class="sync-line">${esc(syncLabel())}</small></span>${ICONS.chev}</button>
       <button class="menu-row" id="btn-xlsx"><span class="mi">${ICONS.xls}</span><span>Export to Excel</span>${ICONS.chev}</button>
       <button class="menu-row" id="btn-backup"><span class="mi">${ICONS.down}</span><span>Download encrypted backup</span>${ICONS.chev}</button>
       <button class="menu-row" id="btn-restore"><span class="mi">${ICONS.up}</span><span>Restore from backup</span>${ICONS.chev}</button>
@@ -430,6 +432,7 @@ RENDER.profile = (el) => {
     <input type="file" id="restore-file" accept=".json,application/json" hidden>
     <button class="btn btn-ghost btn-block logout" id="btn-lock">${ICONS.lockic} Lock app</button>
     <p class="hint center">Data stays encrypted on this device. Backups are encrypted with your passphrase.</p>`;
+  document.getElementById('btn-sync').onclick = () => { if (syncCfg()) { syncNow().then(() => toast(syncLabel())); } else syncConnect(); };
   document.getElementById('btn-xlsx').onclick = exportXlsx;
   document.getElementById('btn-backup').onclick = downloadBackup;
   document.getElementById('btn-restore').onclick = () => document.getElementById('restore-file').click();
@@ -693,8 +696,82 @@ async function changePassphrase() {
   toast('Passphrase changed');
 }
 
+/* ================= Google Sheet sync (token endpoint, last write wins per record) ================= */
+const SYNC_COLS = ['entries', 'payables', 'receivables'];
+let _syncTimer = null, _syncBusy = false, _syncAgain = false, _syncPoll = null;
+const syncCfg = () => (S && S.meta && S.meta.sync) || null;
+function syncLabel() {
+  const c = syncCfg();
+  if (!c) return 'Not connected';
+  if (c.err) return 'Offline or error. Will retry (' + c.err + ')';
+  return c.last ? 'Synced ' + new Date(c.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Connected';
+}
+function syncInit() {
+  S.meta = S.meta || {};
+  if (!S.meta.sync && window.WIRASAH_SYNC && window.WIRASAH_SYNC.url && window.WIRASAH_SYNC.token) {
+    S.meta.sync = { url: window.WIRASAH_SYNC.url, token: window.WIRASAH_SYNC.token, since: 0, snap: {}, u: {} };
+  }
+  if (S.meta.sync) { setTimeout(syncNow, 300); clearInterval(_syncPoll); _syncPoll = setInterval(syncNow, 60000); }
+  window.addEventListener('online', syncNow);
+}
+function syncStop() { clearInterval(_syncPoll); clearTimeout(_syncTimer); }
+function scheduleSync() { if (!syncCfg()) return; clearTimeout(_syncTimer); _syncTimer = setTimeout(syncNow, 2000); }
+function syncUpdateUi() { const el = document.querySelector('.sync-line'); if (el) el.textContent = syncLabel(); }
+async function syncNow() {
+  const c = syncCfg();
+  if (!c || !_key || !S) return;
+  if (_syncBusy) { _syncAgain = true; return; }
+  _syncBusy = true;
+  try {
+    const now = Date.now(), changes = [], cur = {};
+    for (const col of SYNC_COLS) for (const r of S[col]) { const k = col + '|' + r.id; cur[k] = JSON.stringify(r); }
+    for (const k in cur) {
+      if (c.snap[k] !== cur[k]) { const [col, id] = k.split('|'); c.u[k] = now; changes.push({ c: col, id, u: now, d: 0, data: JSON.parse(cur[k]) }); }
+    }
+    for (const k in c.snap) {
+      if (!(k in cur)) { const [col, id] = k.split('|'); c.u[k] = now; changes.push({ c: col, id, u: now, d: 1, data: {} }); }
+    }
+    const res = await fetch(c.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ token: c.token, since: c.since || 0, changes }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'sync failed');
+    // our pushed state is now the baseline
+    const snap = {};
+    for (const k in cur) snap[k] = cur[k];
+    let applied = 0;
+    for (const r of j.records) {
+      if (!SYNC_COLS.includes(r.c)) continue;
+      const k = r.c + '|' + r.id;
+      if (r.u <= (c.u[k] || 0) && !(r.u === c.u[k] && false)) continue;
+      const idx = S[r.c].findIndex(x => String(x.id) === String(r.id));
+      if (r.d) { if (idx >= 0) S[r.c].splice(idx, 1); delete snap[k]; delete c.u[k]; c.u[k] = r.u; applied++; continue; }
+      const rec = Object.assign({}, r.data, { id: r.id });
+      if (idx >= 0) S[r.c][idx] = rec; else S[r.c].push(rec);
+      snap[k] = JSON.stringify(rec); c.u[k] = r.u; applied++;
+    }
+    // deletions pushed this round are baseline
+    c.snap = snap; c.since = j.now; c.last = Date.now(); c.err = '';
+    await saveState(true);
+    if (applied && typeof go === 'function' && !document.querySelector('.modal-wrap:not([hidden])') && !(document.activeElement && document.activeElement.tagName === 'INPUT')) go(currentView);
+  } catch (e) {
+    if (S && S.meta && S.meta.sync) S.meta.sync.err = (e && e.message || 'network').slice(0, 40);
+  }
+  _syncBusy = false;
+  syncUpdateUi();
+  if (_syncAgain) { _syncAgain = false; scheduleSync(); }
+}
+async function syncConnect() {
+  const url = prompt('Sync web app URL (https://script.google.com/...)');
+  if (!url) return;
+  const token = prompt('Sync token');
+  if (!token) return;
+  S.meta.sync = { url: url.trim(), token: token.trim(), since: 0, snap: {}, u: {} };
+  await saveState(true); syncNow(); toast('Sync connected');
+}
+
 /* ================= Lock / unlock ================= */
 function lock() {
+  if (typeof syncStop === 'function') syncStop();
   _key = null; S = null;
   document.getElementById('app').hidden = true;
   document.getElementById('lock-screen').style.display = 'flex';
@@ -705,6 +782,7 @@ function lock() {
 }
 
 function enterApp() {
+  if (typeof syncInit === 'function') syncInit();
   document.getElementById('lock-screen').style.display = 'none';
   document.getElementById('app').hidden = false;
   go('home');
