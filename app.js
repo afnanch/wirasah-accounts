@@ -20,6 +20,17 @@ async function deriveKey(pass, salt) {
   );
 }
 
+async function decryptWithPass(blob, pass) {
+  const salt = b64.dec(blob.salt);
+  const tries = pass === pass.trim() ? [pass] : [pass, pass.trim()];
+  let lastErr;
+  for (const p of tries) {
+    try { const key = await deriveKey(p, salt); const data = await decryptBlob(key, blob); return { key, salt, data }; }
+    catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
 async function encryptObj(key, obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
@@ -577,8 +588,7 @@ async function restoreBackup(ev) {
   const pass = prompt('Passphrase for this backup file:');
   if (!pass) return;
   try {
-    const key = await deriveKey(pass, b64.dec(blob.salt));
-    const data = await decryptBlob(key, blob);
+    const data = (await decryptWithPass(blob, pass)).data;
     S = data;
     await saveState(); // re-encrypt with current key
     go('dashboard');
@@ -625,10 +635,8 @@ document.getElementById('unlock-form').onsubmit = async (ev) => {
   btn.textContent = 'Unlocking…'; btn.disabled = true;
   try {
     const blob = JSON.parse(localStorage.getItem(LS_DATA));
-    const salt = b64.dec(blob.salt);
-    const key = await deriveKey(pass, salt);
-    const data = await decryptBlob(key, blob);
-    _salt = salt; _key = key; S = Object.assign(defaultState(), data);
+    const r = await decryptWithPass(blob, pass);
+    _salt = r.salt; _key = r.key; S = Object.assign(defaultState(), r.data);
     enterApp();
   } catch (err) {
     document.getElementById('lock-error').hidden = false;
@@ -647,17 +655,19 @@ document.getElementById('setup-import').onclick = async () => {
   const errEl = document.getElementById('setup-error');
   errEl.hidden = true;
   const pass = document.getElementById('setup-pass').value;
-  if (!setupFile || !pass) { errEl.hidden = false; return; }
+  if (!setupFile || !pass) { errEl.textContent = !setupFile ? 'Choose the backup file first.' : 'Enter the backup passphrase.'; errEl.hidden = false; return; }
   try {
     const blob = JSON.parse(await setupFile.text());
-    const salt = b64.dec(blob.salt);
-    const key = await deriveKey(pass, salt);
-    const data = await decryptBlob(key, blob);
-    _salt = salt; _key = key; S = Object.assign(defaultState(), data);
+    if (!blob || !blob.salt || !blob.iv || !blob.ct) throw new Error('format');
+    const r = await decryptWithPass(blob, pass);
+    _salt = r.salt; _key = r.key; S = Object.assign(defaultState(), r.data);
     await saveState();
     enterApp();
     toast('Backup restored on this device');
   } catch (err) {
+    errEl.textContent = (err && err.message === 'format') || err instanceof SyntaxError
+      ? 'That file is not a WIRASAH encrypted backup. Pick the file named wirasah-accounts-backup.json.'
+      : 'Wrong passphrase for this backup (or the file is damaged). Type the passphrase set when the backup was made. It is case sensitive.';
     errEl.hidden = false;
   }
 };
