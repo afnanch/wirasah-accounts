@@ -427,10 +427,10 @@ RENDER.profile = (el) => {
       <button class="menu-row" id="btn-xlsx"><span class="mi">${ICONS.xls}</span><span>Export to Excel</span>${ICONS.chev}</button>
       <button class="menu-row" id="btn-backup"><span class="mi">${ICONS.down}</span><span>Download encrypted backup</span>${ICONS.chev}</button>
       <button class="menu-row" id="btn-restore"><span class="mi">${ICONS.up}</span><span>Restore from backup</span>${ICONS.chev}</button>
-      <button class="menu-row" id="btn-pass"><span class="mi">${ICONS.key}</span><span>Change passphrase</span>${ICONS.chev}</button>
+      <button class="menu-row" id="btn-pass" ${AUTO() ? 'hidden' : ''}><span class="mi">${ICONS.key}</span><span>Change passphrase</span>${ICONS.chev}</button>
     </div>
     <input type="file" id="restore-file" accept=".json,application/json" hidden>
-    <button class="btn btn-ghost btn-block logout" id="btn-lock">${ICONS.lockic} Lock app</button>
+    <button class="btn btn-ghost btn-block logout" id="btn-lock" ${AUTO() ? 'hidden' : ''}>${ICONS.lockic} Lock app</button>
     <p class="hint center">Data stays encrypted on this device. Backups are encrypted with your passphrase.</p>`;
   document.getElementById('btn-sync').onclick = () => { if (syncCfg()) { syncNow().then(() => toast(syncLabel())); } else syncConnect(); };
   document.getElementById('btn-xlsx').onclick = exportXlsx;
@@ -699,6 +699,7 @@ async function changePassphrase() {
 /* ================= Google Sheet sync (token endpoint, last write wins per record) ================= */
 const SYNC_COLS = ['entries', 'payables', 'receivables'];
 let _syncTimer = null, _syncBusy = false, _syncAgain = false, _syncPoll = null;
+const AUTO = () => !!(window.WIRASAH_SYNC && window.WIRASAH_SYNC.autoKey);
 const syncCfg = () => (S && S.meta && S.meta.sync) || null;
 function syncLabel() {
   const c = syncCfg();
@@ -771,6 +772,7 @@ async function syncConnect() {
 
 /* ================= Lock / unlock ================= */
 function lock() {
+  if (AUTO()) return;
   if (typeof syncStop === 'function') syncStop();
   _key = null; S = null;
   document.getElementById('app').hidden = true;
@@ -850,7 +852,7 @@ document.getElementById('fresh-start').onclick = async () => {
 let hideAt = null;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hideAt = Date.now(); }
-  else if (hideAt && Date.now() - hideAt > 15 * 60 * 1000 && _key) lock();
+  else if (hideAt && Date.now() - hideAt > 15 * 60 * 1000 && _key && !AUTO()) lock();
   hideAt = document.hidden ? hideAt : null;
 });
 
@@ -867,6 +869,31 @@ document.getElementById('fab').onclick = () => openEntryModal(null);
   document.getElementById('unlock-form').hidden = !hasLocal;
   document.getElementById('setup-form').hidden = hasLocal;
 })();
+
+
+/* APK build only: device-bound key, no passphrase prompt (sync-config.js sets autoKey) */
+async function autoBoot() {
+  document.getElementById('lock-screen').style.display = 'none';
+  const b64 = (u8) => btoa(String.fromCharCode(...u8));
+  let pw = localStorage.getItem('wirasah_auto_pw');
+  const blob = localStorage.getItem(LS_DATA);
+  if (pw && blob) {
+    try {
+      const r = await decryptWithPass(JSON.parse(blob), pw);
+      _salt = r.salt; _key = r.key; S = Object.assign(defaultState(), r.data);
+      enterApp(); return;
+    } catch (e) { /* fall through to a fresh book; the Sheet is the main copy */ }
+  }
+  if (blob) localStorage.setItem('wirasah_old_blob', blob);
+  pw = b64(crypto.getRandomValues(new Uint8Array(32)));
+  localStorage.setItem('wirasah_auto_pw', pw);
+  _salt = crypto.getRandomValues(new Uint8Array(16));
+  _key = await deriveKey(pw, _salt);
+  S = defaultState();
+  await saveState(true);
+  enterApp();
+}
+if (window.WIRASAH_SYNC && window.WIRASAH_SYNC.autoKey) autoBoot();
 
 /* ================= PWA ================= */
 if ('serviceWorker' in navigator) {
