@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WIRASAH Accounts</title>
+<meta name="theme-color" content="#0e0c0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WIRASAH">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- LOCK SCREEN -->
+<div id="lock-screen" class="lock-wrap">
+  <div class="lock-card">
+    <div class="wordmark">WIRASAH</div>
+    <div class="lock-sub">ACCOUNTS BOOK</div>
+
+    <!-- returning device -->
+    <form id="unlock-form" autocomplete="off" hidden>
+      <label class="lock-label" for="pass-input">Passphrase</label>
+      <input id="pass-input" type="password" autocomplete="current-password" placeholder="Enter your passphrase" required>
+      <button type="submit" class="btn btn-primary btn-block">Unlock</button>
+      <div id="lock-error" class="lock-error" hidden>Wrong passphrase. Try again.</div>
+    </form>
+
+    <!-- first run on this device -->
+    <div id="setup-form" hidden>
+      <div class="setup-choice">
+        <div class="setup-title">Restore from backup</div>
+        <p class="setup-note">Choose the encrypted backup file and enter its passphrase.</p>
+        <input type="file" id="setup-file" accept=".json,application/json" hidden>
+        <button type="button" class="btn btn-ghost btn-block" id="setup-file-btn">Choose backup file</button>
+        <div id="setup-file-name" class="setup-filename"></div>
+        <label class="lock-label" for="setup-pass">Backup passphrase</label>
+        <input id="setup-pass" type="password" placeholder="Passphrase for the backup">
+        <button type="button" class="btn btn-primary btn-block" id="setup-import">Import &amp; Unlock</button>
+        <div id="setup-error" class="lock-error" hidden>Could not read that backup. Check the file and passphrase.</div>
+      </div>
+      <div class="setup-divider">or</div>
+      <div class="setup-choice">
+        <div class="setup-title">Start with an empty book</div>
+        <label class="lock-label" for="fresh-pass-1">Create a passphrase (min 8 characters)</label>
+        <input id="fresh-pass-1" type="password" placeholder="New passphrase">
+        <input id="fresh-pass-2" type="password" placeholder="Repeat passphrase" style="margin-top:10px">
+        <button type="button" class="btn btn-ghost btn-block" id="fresh-start">Create &amp; Open</button>
+        <div id="fresh-error" class="lock-error" hidden></div>
+      </div>
+    </div>
+
+    <div class="lock-foot">Private company accounts. Data stays encrypted on this device.</div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" hidden>
+  <aside id="sidebar">
+    <div class="side-brand">
+      <div class="wordmark small">WIRASAH</div>
+      <div class="lock-sub">ACCOUNTS BOOK</div>
+    </div>
+    <nav id="side-nav"></nav>
+    <button id="lock-btn-side" class="btn btn-ghost side-lock">Lock</button>
+  </aside>
+
+  <div id="main">
+    <header id="topbar">
+      <div class="wordmark small mobile-only">WIRASAH</div>
+      <div id="page-title"></div>
+      <button id="lock-btn" class="icon-btn" title="Lock" aria-label="Lock">&#128274;</button>
+    </header>
+    <main id="view"></main>
+    <nav id="tabbar"></nav>
+    <button id="fab" title="New entry" aria-label="New entry">+</button>
+  </div>
+</div>
+
+<!-- NEW ENTRY MODAL -->
+<div id="entry-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="entry-modal-title">New Entry</div>
+      <button class="icon-btn" data-close="entry-modal" aria-label="Close">&times;</button>
+    </div>
+    <form id="entry-form" autocomplete="off">
+      <input type="hidden" id="e-vch">
+      <div class="seg" id="e-type">
+        <button type="button" data-val="payment" class="seg-btn active">Payment</button>
+        <button type="button" data-val="receipt" class="seg-btn">Receipt</button>
+      </div>
+      <div class="frow">
+        <div class="ffield">
+          <label for="e-date">Date</label>
+          <input id="e-date" type="date">
+        </div>
+        <div class="ffield">
+          <label for="e-amount">Amount &#8377;</label>
+          <input id="e-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required>
+        </div>
+      </div>
+      <div class="ffield">
+        <label for="e-particulars">Particulars</label>
+        <input id="e-particulars" type="text" placeholder="What was it for?" required>
+      </div>
+      <div class="frow">
+        <div class="ffield">
+          <label for="e-category">Category</label>
+          <select id="e-category"></select>
+        </div>
+        <div class="ffield">
+          <label for="e-paidby">Paid By</label>
+          <input id="e-paidby" type="text" placeholder="Afnan" list="partner-list">
+        </div>
+      </div>
+      <div class="ffield">
+        <label for="e-fund">Fund (whose money)</label>
+        <select id="e-fund"></select>
+      </div>
+      <div id="e-fund-hint" class="hint" hidden>Paid from a partner&#8217;s own money &#8212; it will be added to Accounts Payable and will not touch the Janfin fund.</div>
+      <datalist id="partner-list"></datalist>
+      <button type="submit" class="btn btn-primary btn-block" id="e-save">Save Entry</button>
+    </form>
+  </div>
+</div>
+
+<!-- REIMBURSE MODAL -->
+<div id="reimb-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Reimburse</div>
+      <button class="icon-btn" data-close="reimb-modal" aria-label="Close">&times;</button>
+    </div>
+    <form id="reimb-form" autocomplete="off">
+      <input type="hidden" id="r-id">
+      <div id="r-summary" class="hint-box"></div>
+      <div class="frow">
+        <div class="ffield">
+          <label for="r-date">Date</label>
+          <input id="r-date" type="date">
+        </div>
+        <div class="ffield">
+          <label for="r-amount">Amount &#8377;</label>
+          <input id="r-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Pay from Janfin fund</button>
+    </form>
+  </div>
+</div>
+
+<!-- INVOICE MODAL -->
+<div id="inv-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="inv-modal-title">New Invoice</div>
+      <button class="icon-btn" data-close="inv-modal" aria-label="Close">&times;</button>
+    </div>
+    <form id="inv-form" autocomplete="off">
+      <input type="hidden" id="i-id">
+      <div class="frow">
+        <div class="ffield">
+          <label for="i-date">Date</label>
+          <input id="i-date" type="date">
+        </div>
+        <div class="ffield">
+          <label for="i-no">Invoice No</label>
+          <input id="i-no" type="text" required>
+        </div>
+      </div>
+      <div class="ffield">
+        <label for="i-customer">Customer</label>
+        <input id="i-customer" type="text" required>
+      </div>
+      <div class="ffield">
+        <label for="i-particulars">Particulars</label>
+        <input id="i-particulars" type="text" required>
+      </div>
+      <div class="ffield">
+        <label for="i-amount">Amount &#8377;</label>
+        <input id="i-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Invoice</button>
+    </form>
+  </div>
+</div>
+
+<!-- AR PAYMENT MODAL -->
+<div id="arpay-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Record Payment Received</div>
+      <button class="icon-btn" data-close="arpay-modal" aria-label="Close">&times;</button>
+    </div>
+    <form id="arpay-form" autocomplete="off">
+      <input type="hidden" id="ap-id">
+      <div id="ap-summary" class="hint-box"></div>
+      <div class="frow">
+        <div class="ffield">
+          <label for="ap-date">Date</label>
+          <input id="ap-date" type="date">
+        </div>
+        <div class="ffield">
+          <label for="ap-amount">Amount &#8377;</label>
+          <input id="ap-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Add to Cash Book</button>
+    </form>
+  </div>
+</div>
+
+<!-- MORE SHEET (mobile) -->
+<div id="more-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">More</div>
+      <button class="icon-btn" data-close="more-modal" aria-label="Close">&times;</button>
+    </div>
+    <div id="more-list" class="more-list"></div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirm-modal" class="modal-wrap" hidden>
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Confirm</div></div>
+    <div id="confirm-text" class="confirm-text"></div>
+    <div class="confirm-actions">
+      <button class="btn btn-ghost" data-close="confirm-modal">Cancel</button>
+      <button class="btn btn-danger" id="confirm-yes">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
