@@ -1,4 +1,4 @@
-const CACHE = 'wirasah-accounts-v3';
+const CACHE = 'wirasah-accounts-v4';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './xlsx.full.min.js',
   './manifest.webmanifest',

@@ -147,211 +147,295 @@ function partnerRows() {
 }
 
 /* ================= Views ================= */
-const VIEWS = [
-  { id: 'dashboard', label: 'Dashboard', icon: '◈' },
-  { id: 'cashbook', label: 'Cash Book', icon: '◧' },
-  { id: 'journal', label: 'Journal', icon: '≣' },
-  { id: 'payable', label: 'Payable', icon: '↗' },
-  { id: 'receivable', label: 'Receivable', icon: '↙' },
-  { id: 'partners', label: 'Partners', icon: '◉' },
-  { id: 'reports', label: 'Reports', icon: '▤' },
-  { id: 'settings', label: 'Data & Backup', icon: '⚙' }
-];
-const TAB_IDS = ['dashboard', 'cashbook', 'journal', 'reports', 'more'];
-const MORE_IDS = ['payable', 'receivable', 'partners', 'settings'];
-let currentView = 'dashboard';
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+  analytics: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  accounts: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',
+  partners: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9 0 5 2.2 5 5.2"/></svg>',
+  profile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  pay: '<svg viewBox="0 0 24 24"><path d="M5 19L19 5M9 5h10v10"/></svg>',
+  recv: '<svg viewBox="0 0 24 24"><path d="M19 5L5 19M15 19H5V9"/></svg>',
+  bills: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  xls: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13l5 5M14 13l-5 5"/></svg>',
+  lockic: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>'
+};
+const CAT_COLORS = { Materials: '#e8803a', Travel: '#3b82c4', 'Fees & Legal': '#7c5cd6', Miscellaneous: '#d9a21b', Personal: '#d65a8a', Investment: '#1f9d6a', Sales: '#18a999', Reimbursement: '#6b7a90', Other: '#8a8f98' };
+const catColor = (c) => CAT_COLORS[c] || '#8a8f98';
+const tile = (c) => `<span class="tile" style="background:${catColor(c)}1f;color:${catColor(c)}">${esc((c || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+const TAB_IDS = ['home', 'analytics', 'accounts', 'partners', 'profile'];
+const TAB_LABEL = { home: 'Home', analytics: 'Analytics', accounts: 'Accounts', partners: 'Partners', profile: 'Profile' };
+const ALIAS = { dashboard: 'home', cashbook: 'transactions', journal: 'transactions', reports: 'analytics', settings: 'profile', payable: 'accounts', receivable: 'accounts' };
+let currentView = 'home';
+let hideBal = false;
+let accTab = 'payable';
+let trFilter = 'all';
+let trQuery = '';
+let anPeriod = 'month';
 
 function renderNav() {
-  const side = document.getElementById('side-nav');
-  side.innerHTML = VIEWS.map(v =>
-    `<button class="nav-item ${v.id === currentView ? 'active' : ''}" data-view="${v.id}"><span class="ni">${v.icon}</span>${v.label}</button>`).join('');
-  const tabs = document.getElementById('tabbar');
-  const tabItems = TAB_IDS.map(id => id === 'more'
-    ? { id: 'more', label: 'More', icon: '\u22EF' }
-    : VIEWS.find(v => v.id === id));
-  tabs.innerHTML = tabItems.map(v =>
-    `<button class="nav-item ${(v.id === 'more' ? MORE_IDS.includes(currentView) : v.id === currentView) ? 'active' : ''}" data-view="${v.id}"><span class="ni">${v.icon}</span>${v.label}</button>`).join('');
-  document.getElementById('more-list').innerHTML = MORE_IDS.map(id => {
-    const v = VIEWS.find(x => x.id === id);
-    return `<button class="nav-item" data-view="${v.id}"><span class="ni">${v.icon}</span>${v.label}</button>`;
-  }).join('');
+  const active = ['transactions'].includes(currentView) ? 'home' : currentView;
+  document.getElementById('tabbar').innerHTML = TAB_IDS.map(id =>
+    `<button class="nav-item ${id === active ? 'active' : ''}" data-view="${id}">${ICONS[id === 'home' ? 'home' : id]}<span>${TAB_LABEL[id]}</span></button>`).join('');
 }
 
-function go(view) {
+function go(view, opt) {
+  if (view === 'payable' || view === 'receivable') accTab = view;
+  view = ALIAS[view] || view;
+  if (!RENDER[view]) view = 'home';
   currentView = view;
   renderNav();
-  document.getElementById('page-title').textContent = VIEWS.find(v => v.id === view).label;
   const el = document.getElementById('view');
   el.innerHTML = '';
   RENDER[view](el);
+  document.getElementById('fab').hidden = !['home', 'transactions', 'accounts'].includes(view);
   window.scrollTo(0, 0);
 }
 
 const RENDER = {};
-
-RENDER.dashboard = (el) => {
-  const aps = S.payables.filter(p => p.status !== 'Paid');
-  const apNote = aps.length ? aps.map(p => `${esc(p.to)} – ${esc(p.particulars)}`).join('; ') : 'Nothing owed';
-  const arN = arOutstanding();
-  el.innerHTML = `
-    <div class="cards">
-      <div class="card hero"><div class="c-label">Cash in hand (Janfin fund)</div><div class="c-val num">${inr(cashInHand())}</div>
-        <div class="c-note">Funds received ${inr(fundsReceived())} · spent from fund ${inr(fundExpenses())}</div></div>
-      <div class="card"><div class="c-label">Accounts payable</div><div class="c-val num">${inr(apOutstanding())}</div><div class="c-note">${apNote}</div></div>
-      <div class="card"><div class="c-label">Accounts receivable</div><div class="c-val num">${inr(arN)}</div><div class="c-note">${S.receivables.length ? S.receivables.length + ' invoice(s)' : 'No entries yet'}</div></div>
-      <div class="card"><div class="c-label">Business operating expenses</div><div class="c-val num">${inr(opExpenses())}</div><div class="c-note">Excludes partner drawings</div></div>
-      <div class="card"><div class="c-label">Partner drawings</div><div class="c-val num">${inr(drawings())}</div><div class="c-note">Not a business cost</div></div>
-      <div class="card"><div class="c-label">Entries</div><div class="c-val num">${S.entries.length}</div><div class="c-note">${S.entries.length ? 'next voucher ' + esc(nextVch()) : 'No vouchers yet'}</div></div>
-    </div>
-    <div class="section-title">Recent entries</div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Vch</th><th>Particulars</th><th class="r">Amount</th></tr></thead>
-      <tbody>${entriesSorted().slice(-6).reverse().map(e => `
-        <tr><td class="d">${fmtDateShort(e.date)}</td><td>${esc(e.vch)}</td>
-        <td>${esc(e.particulars)}<span class="sub">${esc(e.category)}${e.paidBy ? ' · ' + esc(e.paidBy) : ''}</span></td>
-        <td class="r num ${e.type === 'receipt' ? 'in' : 'out'}">${e.type === 'receipt' ? '+' : '−'}${inr(e.amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No entries yet</td></tr>'}</tbody>
-    </table></div>`;
+const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const shortInr = (n) => n >= 100000 ? '₹' + (n / 100000).toFixed(1) + 'L' : n >= 1000 ? '₹' + (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : '₹' + Math.round(n);
+const dayLabel = (d) => {
+  if (!d) return 'Undated';
+  if (d === today()) return 'Today';
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d === y.toLocaleDateString('en-CA')) return 'Yesterday';
+  return fmtDate(d);
 };
+const txRow = (e, withActions) => `<div class="txw">
+  <div class="tx" data-tx="${e.id}">
+    ${tile(e.category)}
+    <div class="tx-mid"><div class="tx-title">${esc(e.particulars)}</div><div class="tx-sub">${esc(e.category)} · ${esc(e.vch)}${e.paidBy ? ' · ' + esc(e.paidBy) : ''}</div></div>
+    <div class="tx-right"><div class="tx-amt ${e.type === 'receipt' ? 'in' : 'out'}">${e.type === 'receipt' ? '+' : '−'}${inr(e.amount)}</div><div class="tx-sub">${esc(fmtDateShort(e.date))}</div></div>
+  </div>
+  ${withActions ? `<div class="tx-actions" data-actions="${e.id}" hidden><button class="mini-btn" data-edit="${e.id}">Edit</button><button class="mini-btn danger" data-del="${e.id}">Delete</button></div>` : ''}</div>`;
 
-RENDER.cashbook = (el) => {
-  const rows = cashBookRows();
-  const tr = rows.reduce((s, r) => s + r.receipt, 0), tp = rows.reduce((s, r) => s + r.payment, 0);
-  el.innerHTML = `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Vch</th><th>Particulars</th><th class="r">Receipt ₹</th><th class="r">Payment ₹</th><th class="r">Balance ₹</th></tr></thead>
-      <tbody>${rows.map(r => `
-        <tr><td class="d">${fmtDateShort(r.date)}</td><td>${esc(r.vch)}</td><td>${esc(r.particulars)}</td>
-        <td class="r num in">${r.receipt ? inr(r.receipt) : ''}</td>
-        <td class="r num out">${r.payment ? inr(r.payment) : ''}</td>
-        <td class="r num">${inr(r.balance)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No cash entries yet</td></tr>'}
-        ${rows.length ? `<tr class="total-row"><td></td><td></td><td>TOTALS</td><td class="r num">${inr(tr)}</td><td class="r num">${inr(tp)}</td><td class="r num">${inr(cashInHand())}</td></tr>` : ''}</tbody>
-    </table></div>
-    <p class="hint" style="margin-top:14px">Every rupee in and out of the Janfin fund. Entries paid from a partner&#8217;s own money live in the Journal and Accounts Payable.</p>`;
-};
-
-RENDER.journal = (el) => {
-  const rows = entriesSorted().slice().reverse();
-  const total = rows.reduce((s, e) => s + e.amount, 0);
-  el.innerHTML = `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Vch</th><th>Particulars</th><th>Category</th><th>Paid By</th><th>Fund</th><th class="r">Amount ₹</th><th></th></tr></thead>
-      <tbody>${rows.map(e => `
-        <tr><td class="d">${fmtDateShort(e.date)}</td><td>${esc(e.vch)}</td>
-        <td>${esc(e.particulars)}</td><td>${esc(e.category)}</td><td>${esc(e.paidBy || '—')}</td><td>${esc(e.fund)}</td>
-        <td class="r num ${e.type === 'receipt' ? 'in' : 'out'}">${inr(e.amount)}</td>
-        <td><div class="row-actions"><button class="mini-btn" data-edit="${e.id}">Edit</button><button class="mini-btn" data-del="${e.id}">Delete</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No entries yet</td></tr>'}
-        ${rows.length ? `<tr class="total-row"><td></td><td></td><td>TOTALS</td><td colspan="3"></td><td class="r num">${inr(total)}</td><td></td></tr>` : ''}</tbody>
-    </table></div>`;
+function bindTxActions(el) {
+  el.querySelectorAll('[data-tx]').forEach(r => r.onclick = () => {
+    const a = el.querySelector(`[data-actions="${r.dataset.tx}"]`);
+    if (a) a.hidden = !a.hidden;
+  });
   el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEntryModal(b.dataset.edit));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     const e = S.entries.find(x => x.id === b.dataset.del);
     confirmBox(`Delete entry ${esc(e.vch)} — ${esc(e.particulars)} (${inr(e.amount)})?`, async () => {
       S.entries = S.entries.filter(x => x.id !== e.id);
-      await saveState(); go('journal'); toast('Entry deleted');
+      await saveState(); go(currentView); toast('Entry deleted');
     });
   });
-};
+}
 
-RENDER.payable = (el) => {
-  const rows = S.payables;
-  const tot = rows.reduce((s, p) => s + p.amount, 0), paid = rows.reduce((s, p) => s + p.paid, 0);
+/* ---- Home ---- */
+RENDER.home = (el) => {
+  const recent = entriesSorted().slice(-5).reverse();
   el.innerHTML = `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Vch</th><th>Payable To</th><th>Particulars</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Outstanding</th><th>Status</th><th></th></tr></thead>
-      <tbody>${rows.map(p => `
-        <tr><td class="d">${fmtDateShort(p.date)}</td><td>${esc(p.vch || '—')}</td><td>${esc(p.to)}</td><td>${esc(p.particulars)}</td>
-        <td class="r num">${inr(p.amount)}</td><td class="r num">${inr(p.paid)}</td><td class="r num">${inr(p.amount - p.paid)}</td>
-        <td><span class="pill ${p.status === 'Paid' ? 'paid' : 'outstanding'}">${p.status}</span></td>
-        <td>${p.status !== 'Paid' ? `<button class="mini-btn" data-reimb="${p.id}">Reimburse</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">Nothing owed. Partner own-money expenses appear here automatically.</td></tr>'}
-        ${rows.length ? `<tr class="total-row"><td></td><td></td><td></td><td>TOTALS</td><td class="r num">${inr(tot)}</td><td class="r num">${inr(paid)}</td><td class="r num">${inr(tot - paid)}</td><td></td><td></td></tr>` : ''}</tbody>
-    </table></div>`;
-  el.querySelectorAll('[data-reimb]').forEach(b => b.onclick = () => openReimbModal(b.dataset.reimb));
-};
-
-RENDER.receivable = (el) => {
-  const rows = S.receivables;
-  const tot = rows.reduce((s, r) => s + r.amount, 0);
-  const rec = rows.reduce((s, r) => s + (r.received || []).reduce((x, y) => x + y.amount, 0), 0);
-  el.innerHTML = `
-    <div class="list-head"><div class="section-title">Invoices</div><button class="btn btn-primary btn-small" id="new-inv">+ New Invoice</button></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Particulars</th><th class="r">Amount</th><th class="r">Received</th><th class="r">Outstanding</th><th>Status</th><th></th></tr></thead>
-      <tbody>${rows.map(r => {
-        const rd = (r.received || []).reduce((x, y) => x + y.amount, 0);
-        const st = rd >= r.amount ? 'Paid' : rd > 0 ? 'Partial' : 'Outstanding';
-        return `<tr><td class="d">${fmtDateShort(r.date)}</td><td>${esc(r.inv)}</td><td>${esc(r.customer)}</td><td>${esc(r.particulars)}</td>
-        <td class="r num">${inr(r.amount)}</td><td class="r num">${inr(rd)}</td><td class="r num">${inr(r.amount - rd)}</td>
-        <td><span class="pill ${st.toLowerCase()}">${st}</span></td>
-        <td>${st !== 'Paid' ? `<button class="mini-btn" data-arpay="${r.id}">+ Payment</button>` : ''}</td></tr>`;
-      }).join('') || '<tr><td colspan="9" class="empty">No invoices yet. Money owed to us appears here.</td></tr>'}
-      ${rows.length ? `<tr class="total-row"><td></td><td></td><td></td><td>TOTALS</td><td class="r num">${inr(tot)}</td><td class="r num">${inr(rec)}</td><td class="r num">${inr(tot - rec)}</td><td></td><td></td></tr>` : ''}</tbody>
-    </table></div>`;
-  document.getElementById('new-inv').onclick = openInvModal;
-  el.querySelectorAll('[data-arpay]').forEach(b => b.onclick = () => openArpayModal(b.dataset.arpay));
-};
-
-RENDER.partners = (el) => {
-  const rows = partnerRows();
-  const t = (k) => rows.reduce((s, r) => s + r[k], 0);
-  el.innerHTML = `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Partner</th><th class="r">Capital contributed ₹</th><th class="r">Drawings / personal ₹</th><th class="r">Paid on behalf ₹</th><th>Notes</th></tr></thead>
-      <tbody>${rows.map(r => `
-        <tr><td><strong>${esc(r.name)}</strong></td><td class="r num">${inr(r.capital)}</td><td class="r num">${inr(r.drawings)}</td><td class="r num">${inr(r.onBehalf)}</td><td>${esc(r.note)}</td></tr>`).join('')}
-        <tr class="total-row"><td>TOTALS</td><td class="r num">${inr(t('capital'))}</td><td class="r num">${inr(t('drawings'))}</td><td class="r num">${inr(t('onBehalf'))}</td><td></td></tr></tbody>
-    </table></div>
-    <p class="hint" style="margin-top:14px">Capital contributed = investment entries. Drawings = personal expenses taken from the fund. Paid on behalf = company expenses paid from a partner&#8217;s own money (reimbursed from Accounts Payable).</p>`;
-};
-
-RENDER.reports = (el) => {
-  const rows = entriesSorted();
-  const months = new Map();
-  for (const e of rows) {
-    const key = e.date ? e.date.slice(0, 7) : 'undated';
-    if (!months.has(key)) months.set(key, []);
-    months.get(key).push(e);
-  }
-  const mName = (k) => {
-    if (k === 'undated') return 'Undated';
-    const [y, m] = k.split('-');
-    return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m - 1] + ' ' + y;
-  };
-  let runBal = 0;
-  const blocks = [...months.entries()].map(([k, list]) => {
-    const receipts = list.filter(e => e.type === 'receipt' && e.fund === 'Janfin').reduce((s, e) => s + e.amount, 0);
-    const payments = list.filter(e => e.type === 'payment' && e.fund === 'Janfin').reduce((s, e) => s + e.amount, 0);
-    const opening = runBal; runBal = Math.round((runBal + receipts - payments) * 100) / 100;
-    const cats = {};
-    for (const e of list.filter(e => e.type === 'payment')) cats[e.category] = (cats[e.category] || 0) + e.amount;
-    return `<div class="month-block">
-      <div class="month-name">${mName(k)}</div>
-      <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">
-        <div class="card"><div class="c-label">Opening cash</div><div class="c-val num">${inr(opening)}</div></div>
-        <div class="card"><div class="c-label">Receipts</div><div class="c-val num in">${inr(receipts)}</div></div>
-        <div class="card"><div class="c-label">Payments</div><div class="c-val num out">${inr(payments)}</div></div>
-        <div class="card"><div class="c-label">Closing cash</div><div class="c-val num">${inr(runBal)}</div></div>
-      </div>
-      ${Object.keys(cats).length ? `<div class="table-wrap" style="margin-top:10px"><table>
-        <thead><tr><th>Category</th><th class="r">Amount ₹</th></tr></thead>
-        <tbody>${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="r num">${inr(v)}</td></tr>`).join('')}</tbody>
-      </table></div>` : ''}
+    <div class="screen-head"><div><div class="hello">${greet()},</div><div class="hello-name">Afnan</div></div><div class="avatar">A</div></div>
+    <div class="hero">
+      <div class="hero-top"><span>Cash in hand (Janfin fund)</span><button class="eye" id="eye" aria-label="Show or hide balance">${ICONS.eye}</button></div>
+      <div class="hero-amt num">${hideBal ? '₹ ••••••' : inr(cashInHand())}</div>
+      <div class="hero-pill">${hideBal ? '••••' : `+${inr(fundsReceived())} received · −${inr(fundExpenses())} spent`}</div>
+      <div class="hero-brand">WIRASAH</div>
+    </div>
+    <div class="quick">
+      <button data-q="pay"><span class="qi">${ICONS.pay}</span>Pay</button>
+      <button data-q="recv"><span class="qi">${ICONS.recv}</span>Receive</button>
+      <button data-q="bills"><span class="qi">${ICONS.bills}</span>Bills</button>
+      <button data-q="more"><span class="qi">${ICONS.more}</span>More</button>
+    </div>
+    <div class="sec-head"><div class="sec-title">Recent Transactions</div><button class="link" id="see-all">See All ${ICONS.chev}</button></div>
+    <div class="card list">${recent.map(e => txRow(e)).join('') || '<div class="empty">No entries yet. Tap + to add the first one.</div>'}</div>
+    <div class="mini-cards">
+      <div class="card mini"><div class="c-label">To pay</div><div class="c-val num">${inr(apOutstanding())}</div></div>
+      <div class="card mini"><div class="c-label">To receive</div><div class="c-val num">${inr(arOutstanding())}</div></div>
     </div>`;
+  document.getElementById('eye').onclick = () => { hideBal = !hideBal; go('home'); };
+  document.getElementById('see-all').onclick = () => go('transactions');
+  el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    const q = b.dataset.q;
+    if (q === 'pay') { openEntryModal(null); setEntryType('payment'); }
+    else if (q === 'recv') { openEntryModal(null); setEntryType('receipt'); }
+    else if (q === 'bills') { accTab = 'payable'; go('accounts'); }
+    else go('profile');
   });
-  el.innerHTML = blocks.join('') || '<div class="empty">No data yet</div>';
 };
 
-RENDER.settings = (el) => {
+/* ---- Transactions ---- */
+RENDER.transactions = (el) => {
+  let rows = entriesSorted().slice().reverse();
+  if (trFilter === 'income') rows = rows.filter(e => e.type === 'receipt');
+  if (trFilter === 'expenses') rows = rows.filter(e => e.type === 'payment');
+  const q = trQuery.trim().toLowerCase();
+  if (q) rows = rows.filter(e => (e.particulars + ' ' + e.category + ' ' + (e.paidBy || '') + ' ' + e.vch).toLowerCase().includes(q));
+  const groups = [];
+  for (const e of rows) {
+    const k = e.date || '';
+    let g = groups[groups.length - 1];
+    if (!g || g.k !== k) { g = { k, rows: [] }; groups.push(g); }
+    g.rows.push(e);
+  }
   el.innerHTML = `
-    <div class="set-item"><div><div class="s-label">Export to Excel</div><div class="s-note">Downloads the full accounts book as one .xlsx file — Dashboard, Cash Book, Journal, Payable, Receivable, Partners, Expenses.</div></div><button class="btn btn-primary btn-small" id="btn-xlsx">Export</button></div>
-    <div class="set-item"><div><div class="s-label">Encrypted backup</div><div class="s-note">Download an encrypted backup file. Use it to move your data to another phone or laptop — import it there with the same passphrase.</div></div><button class="btn btn-ghost btn-small" id="btn-backup">Download</button></div>
-    <div class="set-item"><div><div class="s-label">Restore backup</div><div class="s-note">Replace this device&#8217;s data with a backup file.</div></div><button class="btn btn-ghost btn-small" id="btn-restore">Import</button></div>
-    <div class="set-item"><div><div class="s-label">Change passphrase</div><div class="s-note">Re-encrypts all data on this device with a new passphrase.</div></div><button class="btn btn-ghost btn-small" id="btn-pass">Change</button></div>
-    <input type="file" id="restore-file" accept=".json,application/json" hidden>`;
+    <div class="screen-head slim"><button class="icon-btn" id="tr-back" aria-label="Back">${ICONS.back}</button><div class="screen-title">Transactions</div><button class="icon-btn" id="tr-search" aria-label="Search">${ICONS.search}</button></div>
+    <input id="tr-q" class="search-input" placeholder="Search entries" value="${esc(trQuery)}" ${trQuery ? '' : 'hidden'}>
+    <div class="chips">${['all', 'income', 'expenses'].map(f => `<button class="chip ${trFilter === f ? 'active' : ''}" data-f="${f}">${f === 'all' ? 'All' : f === 'income' ? 'Income' : 'Expenses'}</button>`).join('')}</div>
+    ${groups.map(g => `<div class="day-label">${esc(dayLabel(g.k))}</div><div class="card list">${g.rows.map(e => txRow(e, true)).join('')}</div>`).join('') || '<div class="card"><div class="empty">Nothing here yet</div></div>'}`;
+  document.getElementById('tr-back').onclick = () => go('home');
+  document.getElementById('tr-search').onclick = () => { const i = document.getElementById('tr-q'); i.hidden = !i.hidden; if (!i.hidden) i.focus(); };
+  document.getElementById('tr-q').oninput = (ev) => { trQuery = ev.target.value; const pos = ev.target.selectionStart; go('transactions'); const i = document.getElementById('tr-q'); i.hidden = false; i.focus(); i.setSelectionRange(pos, pos); };
+  el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { trFilter = b.dataset.f; go('transactions'); });
+  bindTxActions(el);
+};
+
+/* ---- Analytics ---- */
+function periodBuckets(kind) {
+  const now = new Date();
+  const out = [];
+  if (kind === 'week') {
+    for (let i = 6; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); out.push({ key: d.toLocaleDateString('en-CA'), label: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()], test: (x) => x === d.toLocaleDateString('en-CA') }); }
+  } else if (kind === 'month') {
+    for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); out.push({ key: k, label: MONTHS[d.getMonth()], test: (x) => x.slice(0, 7) === k }); }
+  } else {
+    for (let i = 3; i >= 0; i--) { const y = String(now.getFullYear() - i); out.push({ key: y, label: y, test: (x) => x.slice(0, 4) === y }); }
+  }
+  return out;
+}
+RENDER.analytics = (el) => {
+  const pays = allPayments();
+  const buckets = periodBuckets(anPeriod).map(b => ({ ...b, v: pays.filter(e => e.date && b.test(e.date)).reduce((s, e) => s + e.amount, 0) }));
+  const cur = buckets[buckets.length - 1].v, prev = buckets[buckets.length - 2].v;
+  const max = Math.max(1, ...buckets.map(b => b.v));
+  const delta = prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null;
+  const unit = anPeriod === 'week' ? 'yesterday' : anPeriod === 'month' ? 'last month' : 'last year';
+  const inCur = pays.filter(e => e.date && buckets[buckets.length - 1].test(e.date));
+  const cats = {};
+  for (const e of inCur) cats[e.category] = (cats[e.category] || 0) + e.amount;
+  const catRows = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = `
+    <div class="screen-head slim"><div class="screen-title left">Spending Analytics</div></div>
+    <div class="seg3">${['week', 'month', 'year'].map(p => `<button class="${anPeriod === p ? 'active' : ''}" data-p="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('')}</div>
+    <div class="card">
+      <div class="c-label">Total spending</div>
+      <div class="big num">${inr(cur)}</div>
+      <div class="delta ${delta === null ? '' : delta > 0 ? 'up' : 'down'}">${delta === null ? 'No earlier data to compare' : (delta > 0 ? '↑ ' : '↓ ') + Math.abs(delta) + '% vs. ' + unit}</div>
+      <div class="bars">${buckets.map((b, i) => `<div class="bar-col"><div class="bar-val">${b.v ? shortInr(b.v) : ''}</div><div class="bar ${i === buckets.length - 1 ? 'cur' : ''}" style="height:${Math.max(3, Math.round(b.v / max * 100))}%"></div><div class="bar-lbl">${esc(b.label)}</div></div>`).join('')}</div>
+    </div>
+    <div class="sec-head"><div class="sec-title">Top Spending Categories</div></div>
+    <div class="card list">${catRows.map(([c, v]) => `
+      <div class="tx">${tile(c)}<div class="tx-mid"><div class="tx-title">${esc(c)}</div><div class="progress thin"><i style="width:${Math.round(v / cur * 100)}%;background:${catColor(c)}"></i></div></div>
+      <div class="tx-right"><div class="tx-amt">${inr(v)}</div><div class="tx-sub">${Math.round(v / cur * 100)}%</div></div></div>`).join('') || '<div class="empty">No spending in this period</div>'}</div>`;
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { anPeriod = b.dataset.p; go('analytics'); });
+};
+
+/* ---- Accounts (payable / receivable / spending breakdown) ---- */
+function donut(cats) {
+  const total = cats.reduce((s, c) => s + c[1], 0);
+  if (!total) return '';
+  let acc = 0;
+  const stops = cats.map(([c, v]) => { const a = acc / total * 360; acc += v; return `${catColor(c)} ${a}deg ${acc / total * 360}deg`; }).join(',');
+  return `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${stops})"><div class="donut-in"><b class="num">${shortInr(total)}</b><span>spent</span></div></div>
+    <div class="legend">${cats.map(([c, v]) => `<div><i style="background:${catColor(c)}"></i>${esc(c)}<b>${Math.round(v / total * 100)}%</b></div>`).join('')}</div></div>`;
+}
+RENDER.accounts = (el) => {
+  const owe = S.payables.reduce((s, p) => s + p.amount, 0), paid = S.payables.reduce((s, p) => s + p.paid, 0);
+  const pct = owe ? Math.min(100, Math.round(paid / owe * 100)) : 0;
+  const cats = {};
+  for (const e of allPayments()) cats[e.category] = (cats[e.category] || 0) + e.amount;
+  const catRows = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  let list = '';
+  if (accTab === 'payable') {
+    list = S.payables.map(p => `
+      <div class="acc-row txw"><div class="tx">${tile('Reimbursement')}<div class="tx-mid"><div class="tx-title">${esc(p.to)}</div><div class="tx-sub">${esc(p.particulars)} · ${esc(p.vch || '')}</div></div>
+      <div class="tx-right"><div class="tx-amt">${inr(p.amount - p.paid)}</div><span class="pill ${p.status === 'Paid' ? 'paid' : 'outstanding'}">${esc(p.status)}</span></div></div>
+      ${p.status !== 'Paid' ? `<div class="tx-actions"><button class="mini-btn" data-reimb="${p.id}">Reimburse</button></div>` : ''}</div>`).join('') || '<div class="empty">Nothing owed. Partner own-money expenses appear here automatically.</div>';
+  } else {
+    list = `<div class="list-head"><button class="btn btn-primary btn-small" id="new-inv">+ New Invoice</button></div>` + (S.receivables.map(r => {
+      const rd = (r.received || []).reduce((x, y) => x + y.amount, 0);
+      const st = rd >= r.amount ? 'Paid' : rd > 0 ? 'Partial' : 'Outstanding';
+      return `<div class="acc-row txw"><div class="tx">${tile('Sales')}<div class="tx-mid"><div class="tx-title">${esc(r.customer)}</div><div class="tx-sub">${esc(r.inv)} · ${esc(r.particulars)}</div></div>
+      <div class="tx-right"><div class="tx-amt">${inr(r.amount - rd)}</div><span class="pill ${st.toLowerCase()}">${st}</span></div></div>
+      ${st !== 'Paid' ? `<div class="tx-actions"><button class="mini-btn" data-arpay="${r.id}">+ Payment</button></div>` : ''}</div>`;
+    }).join('') || '<div class="empty">No invoices yet. Money owed to us appears here.</div>');
+  }
+  el.innerHTML = `
+    <div class="screen-head slim"><div class="screen-title left">Accounts</div></div>
+    <div class="hero green">
+      <div class="hero-top"><span>Money we owe (payable)</span></div>
+      <div class="hero-amt num">${inr(apOutstanding())}</div>
+      <div class="progress on-dark"><i style="width:${pct}%"></i></div>
+      <div class="hero-foot"><span>${inr(paid)} paid</span><span>${inr(owe - paid)} remaining</span></div>
+    </div>
+    <div class="seg3 two"><button class="${accTab === 'payable' ? 'active' : ''}" data-t="payable">Payable</button><button class="${accTab === 'receivable' ? 'active' : ''}" data-t="receivable">Receivable</button></div>
+    <div class="card list">${list}</div>
+    <div class="sec-head"><div class="sec-title">Spending Breakdown</div></div>
+    <div class="card">${donut(catRows) || '<div class="empty">No spending yet</div>'}</div>`;
+  el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { accTab = b.dataset.t; go('accounts'); });
+  el.querySelectorAll('[data-reimb]').forEach(b => b.onclick = () => openReimbModal(b.dataset.reimb));
+  el.querySelectorAll('[data-arpay]').forEach(b => b.onclick = () => openArpayModal(b.dataset.arpay));
+  const ni = document.getElementById('new-inv'); if (ni) ni.onclick = openInvModal;
+};
+
+/* ---- Partners & fund ---- */
+RENDER.partners = (el) => {
+  const rows = cashBookRows();
+  const W = 300, H = 110;
+  let svg = '';
+  if (rows.length > 1) {
+    const vals = rows.map(r => r.balance), mn = Math.min(0, ...vals), mx = Math.max(1, ...vals);
+    const pts = vals.map((v, i) => [i / (vals.length - 1) * W, H - 8 - (v - mn) / (mx - mn || 1) * (H - 16)]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    svg = `<svg viewBox="0 0 ${W} ${H}" class="line"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f9d6a" stop-opacity=".25"/><stop offset="1" stop-color="#1f9d6a" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H} Z" fill="url(#lg)"/><path d="${d}" fill="none" stroke="#1f9d6a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+  const pr = partnerRows();
+  const capTotal = pr.reduce((s, r) => s + r.capital, 0);
+  el.innerHTML = `
+    <div class="screen-head slim"><div class="screen-title left">Partners &amp; Fund</div></div>
+    <div class="card">
+      <div class="c-label">Funds received</div>
+      <div class="big num">${inr(fundsReceived())}</div>
+      <div class="delta ${cashInHand() >= 0 ? 'down' : 'up'}">Cash in hand ${inr(cashInHand())}</div>
+      ${svg || '<div class="empty">The fund balance chart appears after two cash entries</div>'}
+    </div>
+    <div class="sec-head"><div class="sec-title">Partners</div></div>
+    <div class="card list">${pr.map(r => `
+      <div class="tx"><span class="tile" style="background:#1f9d6a1f;color:#1f9d6a">${esc(r.name.charAt(0).toUpperCase())}</span>
+      <div class="tx-mid"><div class="tx-title">${esc(r.name)}</div><div class="tx-sub">Paid on behalf ${inr(r.onBehalf)} · Drawings ${inr(r.drawings)}</div>${capTotal ? `<div class="progress thin"><i style="width:${Math.round(r.capital / capTotal * 100)}%"></i></div>` : ''}</div>
+      <div class="tx-right"><div class="tx-amt in">${inr(r.capital)}</div><div class="tx-sub">capital</div></div></div>`).join('') || '<div class="empty">No partners yet</div>'}</div>
+    <p class="hint">Capital = investment entries. Drawings = personal expenses from the fund. Paid on behalf = company costs paid from a partner&#8217;s own money.</p>`;
+};
+
+/* ---- Profile / data ---- */
+RENDER.profile = (el) => {
+  const lb = S.meta && S.meta.lastBackup;
+  el.innerHTML = `
+    <div class="screen-head slim"><div class="screen-title left">Profile</div></div>
+    <div class="profile-top"><div class="avatar big">A</div><div><div class="hello-name">Afnan</div><div class="tx-sub">WIRASAH Accounts Book</div></div></div>
+    <div class="hero green">
+      <div class="hero-top"><span>Your data</span></div>
+      <div class="hero-amt small">Encrypted on this device</div>
+      <div class="hero-foot"><span>${S.entries.length} entries</span><span>Last backup: ${lb ? esc(fmtDate(lb)) : 'not yet'}</span></div>
+    </div>
+    <div class="card list menu">
+      <button class="menu-row" id="btn-xlsx"><span class="mi">${ICONS.xls}</span><span>Export to Excel</span>${ICONS.chev}</button>
+      <button class="menu-row" id="btn-backup"><span class="mi">${ICONS.down}</span><span>Download encrypted backup</span>${ICONS.chev}</button>
+      <button class="menu-row" id="btn-restore"><span class="mi">${ICONS.up}</span><span>Restore from backup</span>${ICONS.chev}</button>
+      <button class="menu-row" id="btn-pass"><span class="mi">${ICONS.key}</span><span>Change passphrase</span>${ICONS.chev}</button>
+    </div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    <button class="btn btn-ghost btn-block logout" id="btn-lock">${ICONS.lockic} Lock app</button>
+    <p class="hint center">Data stays encrypted on this device. Backups are encrypted with your passphrase.</p>`;
   document.getElementById('btn-xlsx').onclick = exportXlsx;
   document.getElementById('btn-backup').onclick = downloadBackup;
   document.getElementById('btn-restore').onclick = () => document.getElementById('restore-file').click();
   document.getElementById('restore-file').onchange = restoreBackup;
   document.getElementById('btn-pass').onclick = changePassphrase;
+  document.getElementById('btn-lock').onclick = lock;
 };
 
 /* ================= Modals ================= */
@@ -570,13 +654,14 @@ function exportXlsx() {
 
 /* ================= Backup / restore / passphrase ================= */
 async function downloadBackup() {
+  S.meta = S.meta || {}; S.meta.lastBackup = today(); await saveState();
   const blob = await encryptObj(_key, S);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(blob)], { type: 'application/json' }));
   a.download = 'wirasah-accounts-backup.json';
   a.click();
   URL.revokeObjectURL(a.href);
-  toast('Backup downloaded');
+  toast('Backup downloaded'); if (currentView === 'profile') go('profile');
 }
 
 async function restoreBackup(ev) {
@@ -618,13 +703,11 @@ function lock() {
   document.getElementById('unlock-form').hidden = !localStorage.getItem(LS_DATA);
   document.getElementById('setup-form').hidden = !!localStorage.getItem(LS_DATA);
 }
-document.getElementById('lock-btn').onclick = lock;
-document.getElementById('lock-btn-side').onclick = lock;
 
 function enterApp() {
   document.getElementById('lock-screen').style.display = 'none';
   document.getElementById('app').hidden = false;
-  go('dashboard');
+  go('home');
 }
 
 document.getElementById('unlock-form').onsubmit = async (ev) => {
@@ -696,10 +779,7 @@ document.addEventListener('visibilitychange', () => {
 /* ================= Nav wiring ================= */
 document.addEventListener('click', (ev) => {
   const nav = ev.target.closest('.nav-item');
-  if (nav && nav.dataset.view) {
-    if (nav.dataset.view === 'more') { document.getElementById('more-modal').hidden = false; }
-    else { document.getElementById('more-modal').hidden = true; go(nav.dataset.view); }
-  }
+  if (nav && nav.dataset.view) go(nav.dataset.view);
 });
 document.getElementById('fab').onclick = () => openEntryModal(null);
 
